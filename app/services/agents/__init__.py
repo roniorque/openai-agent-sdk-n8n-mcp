@@ -1,5 +1,5 @@
 # Agents package initialization
-from app.services.agents.email_composer import email_composer, email_composer_2
-from app.services.agents.workflow import run_workflow, WorkflowInput
+from app.services.agents.email_composer import n8n_agent, create_n8n_agent
+from app.services.agents.workflow import run_workflow, run_n8n_chat, WorkflowInput, ChatInput, ChatOutput
 
-__all__ = ["email_composer", "email_composer_2", "run_workflow", "WorkflowInput"]
+__all__ = ["n8n_agent", "create_n8n_agent", "run_workflow", "run_n8n_chat", "WorkflowInput", "ChatInput", "ChatOutput"]

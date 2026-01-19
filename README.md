@@ -1,44 +1,14 @@
-# OpenAI Agent SDK API
+# n8n Workflow Builder API
 
-A production-ready FastAPI server for the OpenAI Agent SDK, exposing the Hippocket Email Composer workflow as a REST API.
+A FastAPI server powered by OpenAI Agent SDK and **n8n-MCP** for building n8n workflows with AI assistance.
 
 ## Features
 
 - 🚀 **FastAPI** - Modern, high-performance Python web framework
-- 🤖 **OpenAI Agent SDK** - Integration with OpenAI's agent-based workflow system
-- 📝 **Email Composer Workflow** - Re-engagement email generation for customers
+- 🤖 **OpenAI Agent SDK** - AI-powered workflow building
+- 🔧 **n8n-MCP Integration** - Access to 20+ n8n workflow tools
+- 📚 **1,084+ n8n Nodes** - Full documentation at your fingertips
 - 🐳 **Docker Support** - Production-ready containerization
-- 📚 **API Documentation** - Auto-generated Swagger UI and ReDoc
-- ✅ **Testing** - Pytest with async support
-
-## Project Structure
-
-```
-openai-chatsdk/
-├── app/
-│   ├── main.py                 # FastAPI application entry point
-│   ├── config.py               # Configuration and settings
-│   ├── api/
-│   │   ├── routes/
-│   │   │   ├── workflow.py     # Workflow API endpoints
-│   │   │   └── health.py       # Health check endpoint
-│   │   └── dependencies.py     # API dependencies
-│   ├── core/
-│   │   ├── logging.py          # Logging configuration
-│   │   └── exceptions.py       # Custom exceptions
-│   ├── models/
-│   │   └── schemas.py          # Pydantic request/response models
-│   └── services/
-│       └── agents/
-│           ├── email_composer.py   # Agent definitions
-│           └── workflow.py         # Workflow execution logic
-├── tests/                      # Test suite
-├── .env.example                # Environment variables template
-├── Dockerfile                  # Docker configuration
-├── docker-compose.yml          # Docker Compose configuration
-├── requirements.txt            # Python dependencies
-└── README.md                   # This file
-```
 
 ## Quick Start
 
@@ -46,15 +16,11 @@ openai-chatsdk/
 
 - Python 3.11+
 - OpenAI API Key
+- n8n instance with API access (optional, for management features)
 
 ### Installation
 
-1. **Clone the repository**
-   ```bash
-   cd openai-chatsdk
-   ```
-
-2. **Create virtual environment**
+1. **Create virtual environment**
    ```bash
    python -m venv venv
    source venv/bin/activate  # Linux/Mac
@@ -62,85 +28,98 @@ openai-chatsdk/
    venv\Scripts\activate  # Windows
    ```
 
-3. **Install dependencies**
+2. **Install dependencies**
    ```bash
    pip install -r requirements.txt
    ```
 
-4. **Configure environment**
+3. **Configure environment**
    ```bash
    cp .env.example .env
-   # Edit .env and add your OPENAI_API_KEY
+   # Edit .env with your credentials:
+   # - OPENAI_API_KEY (required)
+   # - N8N_API_URL (optional, for workflow management)
+   # - N8N_API_KEY (optional, for workflow management)
    ```
 
-5. **Run the server**
+4. **Run the server**
    ```bash
    uvicorn app.main:app --reload
    ```
 
-6. **Access the API**
+5. **Access the API**
    - Swagger UI: http://localhost:8000/docs
    - ReDoc: http://localhost:8000/redoc
-   - Health Check: http://localhost:8000/api/v1/health
 
 ## API Endpoints
+
+### n8n Chat
+```
+POST /api/v1/n8n/chat
+Content-Type: application/json
+
+{
+  "message": "Search for nodes that can connect to Slack"
+}
+```
+
+### List Available Tools
+```
+GET /api/v1/n8n/tools
+```
 
 ### Health Check
 ```
 GET /api/v1/health
 ```
 
-### Run Workflow
-```
-POST /api/v1/workflow/run
-Content-Type: application/json
+## n8n-MCP Tools
 
-{
-  "input_as_text": "Customer Name: John\nItem Name: Steel Blue Argyle boots\nDate: 1 year ago\nNew Collection URL: https://hippocket.com/new\nLocation: HP Toowoomba"
-}
-```
+The agent has access to **20 powerful tools**:
 
-**Response:**
-```json
-{
-  "success": true,
-  "output_text": "Hi John,\nHope you've been well!...",
-  "message": "Workflow executed successfully"
-}
-```
+### Core Tools (Always Available)
+| Tool | Description |
+|------|-------------|
+| `search_nodes` | Search across 1,084+ n8n nodes |
+| `get_node` | Get detailed node documentation |
+| `validate_node` | Validate node configuration |
+| `validate_workflow` | Validate complete workflows |
+| `search_templates` | Search 2,700+ templates |
+| `get_template` | Get workflow JSON from templates |
 
-## Docker Deployment
-
-### Build and Run
-```bash
-docker-compose up --build
-```
-
-### Development Mode (with hot reload)
-```bash
-docker-compose --profile dev up api-dev
-```
-
-## Testing
-
-```bash
-# Install test dependencies
-pip install pytest pytest-asyncio httpx
-
-# Run tests
-pytest tests/ -v
-```
+### Management Tools (Requires n8n API)
+| Tool | Description |
+|------|-------------|
+| `n8n_create_workflow` | Create new workflows |
+| `n8n_get_workflow` | Retrieve workflows |
+| `n8n_update_full_workflow` | Update entire workflow |
+| `n8n_list_workflows` | List all workflows |
+| `n8n_test_workflow` | Execute/test workflows |
+| `n8n_executions` | Manage execution history |
 
 ## Environment Variables
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
 | `OPENAI_API_KEY` | Yes | - | OpenAI API key |
+| `N8N_API_URL` | No | - | Your n8n instance API URL |
+| `N8N_API_KEY` | No | - | Your n8n instance API key |
+| `N8N_MCP_URL` | No | `https://n8n-mcp.com/sse` | n8n-MCP server URL |
 | `DEBUG` | No | `false` | Enable debug mode |
 | `LOG_LEVEL` | No | `INFO` | Logging level |
-| `HOST` | No | `0.0.0.0` | Server host |
-| `PORT` | No | `8000` | Server port |
-| `CORS_ORIGINS` | No | `["http://localhost:3000"]` | Allowed CORS origins |
+
+## Docker Deployment
+
+```bash
+docker-compose up --build
+```
+
+## Testing
+
+```bash
+pip install pytest pytest-asyncio httpx
+pytest tests/ -v
+```
 
 ## License
 

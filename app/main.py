@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
-from app.api.routes import workflow, health
+from app.api.routes import workflow, health, n8n
 from app.core.logging import setup_logging
 
 
@@ -19,8 +19,9 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     setup_logging(settings.LOG_LEVEL)
     yield
-    # Shutdown
-    pass
+    # Shutdown - close MCP client
+    from app.services.mcp.mcp_client import close_mcp_client
+    await close_mcp_client()
 
 
 def create_app() -> FastAPI:
@@ -28,9 +29,9 @@ def create_app() -> FastAPI:
     settings = get_settings()
     
     app = FastAPI(
-        title=settings.APP_NAME,
+        title="n8n Workflow Builder API",
         version=settings.APP_VERSION,
-        description="REST API for OpenAI Agent SDK - Email Composer Workflow",
+        description="REST API for n8n Workflow Builder powered by OpenAI Agent SDK and n8n-MCP",
         docs_url="/docs",
         redoc_url="/redoc",
         openapi_url="/openapi.json",
@@ -48,7 +49,8 @@ def create_app() -> FastAPI:
     
     # Include routers
     app.include_router(health.router, prefix="/api/v1", tags=["Health"])
-    app.include_router(workflow.router, prefix="/api/v1", tags=["Workflow"])
+    app.include_router(workflow.router, prefix="/api/v1", tags=["Workflow (Legacy)"])
+    app.include_router(n8n.router, prefix="/api/v1", tags=["n8n"])
     
     return app
 

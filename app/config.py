@@ -25,6 +25,11 @@ class Settings(BaseSettings):
     # Logging Configuration
     LOG_LEVEL: str = "INFO"
     
+    # n8n-MCP Configuration
+    N8N_API_URL: str = ""
+    N8N_API_KEY: str = ""
+    N8N_MCP_URL: str = "https://n8n-mcp.com/sse"
+    
     class Config:
         env_file = ".env"
         env_file_encoding = "utf-8"

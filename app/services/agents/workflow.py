@@ -1,114 +1,108 @@
-# Workflow execution logic
+# Workflow execution logic for n8n agent
 from pydantic import BaseModel
-from agents import TResponseInputItem, Runner, RunConfig, trace
+from agents import Runner, RunConfig, trace
 
-from app.services.agents.email_composer import email_composer, email_composer_2
+from app.services.agents.email_composer import create_n8n_agent
+from app.services.mcp.tool_adapter import get_n8n_mcp_tools
+from app.services.mcp.mcp_client import get_mcp_client, close_mcp_client
 from app.core.logging import get_logger
 
 
 logger = get_logger(__name__)
 
 
-def approval_request(message: str) -> bool:
+class ChatInput(BaseModel):
+    """Input model for chat interactions."""
+    message: str
+    conversation_id: str | None = None
+
+
+class ChatOutput(BaseModel):
+    """Output model for chat responses."""
+    response: str
+    conversation_id: str | None = None
+
+
+async def run_n8n_chat(chat_input: ChatInput) -> ChatOutput:
     """
-    Placeholder for approval logic.
+    Execute the n8n workflow builder agent with a user message.
     
-    TODO: Implement actual approval mechanism (e.g., webhook, queue, etc.)
+    This workflow runs the n8n agent with all MCP tools available
+    to help users build and manage n8n workflows.
     
     Args:
-        message: The message to approve
+        chat_input: The input containing the user's message
         
     Returns:
-        True if approved, False otherwise
+        ChatOutput with the agent's response
     """
-    # Default to approved for now
-    return True
+    with trace("n8n Workflow Builder Chat"):
+        logger.info("Starting n8n workflow builder chat")
+        
+        try:
+            # Get MCP tools
+            logger.info("Fetching n8n-MCP tools...")
+            tools = await get_n8n_mcp_tools()
+            logger.info(f"Loaded {len(tools)} MCP tools")
+            
+            # Create agent with tools
+            agent = create_n8n_agent(tools=tools)
+            
+            # Build conversation input
+            conversation_input = [
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "input_text",
+                            "text": chat_input.message
+                        }
+                    ]
+                }
+            ]
+            
+            # Run the agent
+            logger.info("Running n8n agent...")
+            result = await Runner.run(
+                agent,
+                input=conversation_input,
+                run_config=RunConfig(
+                    trace_metadata={
+                        "__trace_source__": "n8n-mcp-integration",
+                        "conversation_id": chat_input.conversation_id or "default"
+                    }
+                )
+            )
+            
+            response_text = result.final_output_as(str)
+            logger.info("n8n agent completed successfully")
+            
+            return ChatOutput(
+                response=response_text,
+                conversation_id=chat_input.conversation_id
+            )
+            
+        except Exception as e:
+            logger.error(f"n8n agent error: {e}")
+            raise
 
 
+# Keep backward compatibility with old workflow
 class WorkflowInput(BaseModel):
-    """Input model for the workflow."""
+    """Legacy input model - kept for backward compatibility."""
     input_as_text: str
 
 
 async def run_workflow(workflow_input: WorkflowInput) -> dict:
     """
-    Execute the email composer workflow.
-    
-    This workflow runs the email composer agent to generate a re-engagement email.
-    If the initial email is not approved, it runs a second agent to revise it.
+    Legacy workflow function - now routes to n8n chat.
     
     Args:
-        workflow_input: The input containing customer information as text
+        workflow_input: The input containing user message as text
         
     Returns:
-        A dictionary containing the output text
+        Dictionary with output_text field
     """
-    with trace("Hippocket Email Composer"):
-        workflow = workflow_input.model_dump()
-        
-        logger.info("Starting email composer workflow")
-        
-        conversation_history: list[TResponseInputItem] = [
-            {
-                "role": "user",
-                "content": [
-                    {
-                        "type": "input_text",
-                        "text": workflow["input_as_text"]
-                    }
-                ]
-            }
-        ]
-        
-        # Run the primary email composer agent
-        logger.info("Running email composer agent")
-        email_composer_result_temp = await Runner.run(
-            email_composer,
-            input=[*conversation_history],
-            run_config=RunConfig(
-                trace_metadata={
-                    "__trace_source__": "agent-builder",
-                    "workflow_id": "wf_696d88570de081909acc2424501d38340060b98069678515"
-                }
-            )
-        )
-        
-        conversation_history.extend([
-            item.to_input_item() for item in email_composer_result_temp.new_items
-        ])
-        
-        email_composer_result = {
-            "output_text": email_composer_result_temp.final_output_as(str)
-        }
-        
-        logger.info("Email composer completed")
-        
-        approval_message = ""
-        
-        if approval_request(approval_message):
-            logger.info("Email approved, returning result")
-            return email_composer_result
-        else:
-            # Run the revision agent if not approved
-            logger.info("Email not approved, running revision agent")
-            email_composer_2_result_temp = await Runner.run(
-                email_composer_2,
-                input=[*conversation_history],
-                run_config=RunConfig(
-                    trace_metadata={
-                        "__trace_source__": "agent-builder",
-                        "workflow_id": "wf_696d88570de081909acc2424501d38340060b98069678515"
-                    }
-                )
-            )
-            
-            conversation_history.extend([
-                item.to_input_item() for item in email_composer_2_result_temp.new_items
-            ])
-            
-            email_composer_2_result = {
-                "output_text": email_composer_2_result_temp.final_output_as(str)
-            }
-            
-            logger.info("Revision completed, returning result")
-            return email_composer_2_result
+    chat_input = ChatInput(message=workflow_input.input_as_text)
+    result = await run_n8n_chat(chat_input)
+    return {"output_text": result.response}
